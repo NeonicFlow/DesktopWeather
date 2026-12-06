@@ -53,6 +53,7 @@ public class WeatherSettings
     private static readonly string AppFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DesktopWeather");
     private static readonly string SettingsFilePath = Path.Combine(AppFolder, "settings.json");
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public WeatherType WeatherType { get; set; } = WeatherType.Snow;
 
@@ -180,8 +181,7 @@ public class WeatherSettings
                 Directory.CreateDirectory(AppFolder);
             }
 
-            var options = new JsonSerializerOptions { WriteIndented = true };
-            string json = JsonSerializer.Serialize(this, options);
+            string json = JsonSerializer.Serialize(this, JsonOptions);
             File.WriteAllText(SettingsFilePath, json);
         }
         catch (Exception ex)
@@ -202,6 +202,8 @@ public class WeatherSettings
                 {
                     bool hadProfiles = settings.Profiles != null && settings.Profiles.Count > 0;
                     settings.EnsureProfiles();
+                    settings.SoundVolume = Math.Clamp(settings.SoundVolume, 0.0, 1.0);
+                    settings.FilterIntensity = Math.Clamp(settings.FilterIntensity, 0.0, 0.25);
                     if (!hadProfiles && settings.Profiles != null)
                     {
                         // Seamless migration of legacy single-weather parameters

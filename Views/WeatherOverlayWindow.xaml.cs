@@ -15,6 +15,7 @@ public partial class WeatherOverlayWindow : Window
     private readonly WeatherControl _control;
     private readonly Stopwatch _stopwatch = new();
     private double _lastTime = 0;
+    private bool _wasPaused = false;
     private IntPtr _hwnd = IntPtr.Zero;
 
     #region Win32 API
@@ -118,6 +119,23 @@ public partial class WeatherOverlayWindow : Window
     private void OnRendering(object? sender, EventArgs e)
     {
         double currentTime = _stopwatch.Elapsed.TotalSeconds;
+
+        if (_engine.Settings.IsPaused)
+        {
+            if (!_wasPaused)
+            {
+                _wasPaused = true;
+                _control.InvalidateVisual();
+            }
+            return;
+        }
+
+        if (_wasPaused)
+        {
+            _wasPaused = false;
+            _lastTime = currentTime;
+        }
+
         double dt = currentTime - _lastTime;
 
         // FPS limiting if configured

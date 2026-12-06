@@ -26,6 +26,7 @@ public partial class App : WpfApplication
     private static readonly IntPtr HWND_BROADCAST = new IntPtr(0xffff);
 
     private static Mutex? _instanceMutex;
+    private bool _ownsMutex;
     private WeatherSettings? _settings;
     private WeatherEngine? _engine;
     private WeatherOverlayWindow? _overlay;
@@ -40,6 +41,7 @@ public partial class App : WpfApplication
         CustomShowMessage = RegisterWindowMessage(CustomMsgName);
 
         _instanceMutex = new Mutex(true, MutexName, out bool isNewInstance);
+        _ownsMutex = isNewInstance;
         if (!isNewInstance)
         {
             // Another instance is already running! Broadcast message to bring it to foreground
@@ -95,11 +97,14 @@ public partial class App : WpfApplication
         _overlay?.Close();
         _settings?.Save();
 
-        try
+        if (_ownsMutex)
         {
-            _instanceMutex?.ReleaseMutex();
+            try
+            {
+                _instanceMutex?.ReleaseMutex();
+            }
+            catch { }
         }
-        catch { }
         _instanceMutex?.Dispose();
         base.OnExit(e);
     }

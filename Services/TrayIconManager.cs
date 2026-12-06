@@ -118,7 +118,6 @@ public class TrayIconManager : IDisposable
     {
         _settings.SwitchWeather(type);
         _settingsWindow.LoadSettingsToUi();
-        UpdateMenuChecks();
     }
 
     private void OnToggleSound(object? sender, EventArgs e)
@@ -127,7 +126,6 @@ public class TrayIconManager : IDisposable
         _settings.NotifyChanged();
         _settings.Save();
         _settingsWindow.LoadSettingsToUi();
-        UpdateMenuChecks();
     }
 
     private void OnTogglePause(object? sender, EventArgs e)
@@ -136,7 +134,6 @@ public class TrayIconManager : IDisposable
         _settings.NotifyChanged();
         _settings.Save();
         _settingsWindow.LoadSettingsToUi();
-        UpdateMenuChecks();
     }
 
     public void UpdateMenuChecks()
@@ -178,9 +175,7 @@ public class TrayIconManager : IDisposable
 
     public void ShowSettings()
     {
-        _settingsWindow.Show();
-        _settingsWindow.WindowState = System.Windows.WindowState.Normal;
-        _settingsWindow.Activate();
+        _settingsWindow.RestoreAndFocus();
     }
 
     public void ShowBalloon(string title, string text)
@@ -247,10 +242,10 @@ public class TrayIconManager : IDisposable
 
     private void OnCreateShortcut(object? sender, EventArgs e)
     {
-        bool success = ShortcutHelper.CreateDesktopShortcut(out string msg);
+        bool success = ShortcutHelper.CreateDesktopShortcut(out string msg, _settings.Language);
         if (success)
         {
-            ShowBalloon("Desktop Weather", AppStrings.Get("ShortcutCreated", _settings.Language));
+            ShowBalloon("Desktop Weather", msg);
         }
         else
         {
@@ -260,9 +255,11 @@ public class TrayIconManager : IDisposable
 
     public void Dispose()
     {
+        _settings.OnChanged -= UpdateMenuChecks;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
-        _itemShortcut.Dispose();
+        _titleItem.Font?.Dispose();
+        _itemSettings.Font?.Dispose();
         _contextMenu.Dispose();
     }
 }

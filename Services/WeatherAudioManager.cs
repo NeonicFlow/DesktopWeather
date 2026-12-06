@@ -107,11 +107,17 @@ public class WeatherAudioManager : IDisposable
                     _ambientPlayer.Pause();
                     _isPlaying = false;
                 }
+                if (!_settings.EnableSound || _settings.IsPaused)
+                {
+                    _thunderPlayer.Stop();
+                }
                 return;
             }
 
             // 100% on slider maps to 50% volume (0.50 max) as requested
-            _ambientPlayer.Volume = Math.Clamp(_settings.SoundVolume * 0.50, 0.0, 0.50);
+            double targetVol = Math.Clamp(_settings.SoundVolume * 0.50, 0.0, 0.50);
+            _ambientPlayer.Volume = targetVol;
+            _thunderPlayer.Volume = targetVol;
 
             // If weather changed or wasn't playing, load new track
             if (!_isPlaying || _currentWeather != _settings.WeatherType)
@@ -130,11 +136,6 @@ public class WeatherAudioManager : IDisposable
                     _ambientPlayer.Stop();
                     _isPlaying = false;
                 }
-            }
-            else
-            {
-                _ambientPlayer.Play();
-                _isPlaying = true;
             }
         }
         catch (Exception ex)

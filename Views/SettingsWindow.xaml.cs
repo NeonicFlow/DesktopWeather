@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Navigation;
+using System.Windows.Threading;
 using DesktopWeather.Models;
 using DesktopWeather.Services;
 
@@ -17,9 +18,20 @@ public partial class SettingsWindow : Window
 {
     private readonly WeatherSettings _settings;
     private readonly WeatherOverlayWindow _overlay;
+    private readonly DispatcherTimer _saveDebounceTimer;
     private bool _isUpdatingUi = true;
+    private bool _isShortcutBusy = false;
 
+    private static readonly SolidColorBrush ShortcutSuccessBrush = CreateFrozenBrush(80, 220, 120);
+    private static readonly SolidColorBrush ShortcutDefaultBrush = CreateFrozenBrush(204, 204, 204);
     private static readonly int[] FpsPresets = new[] { 30, 60, 120, 144, 0 };
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -30,10 +42,54 @@ public partial class SettingsWindow : Window
         _overlay = overlay;
         _isUpdatingUi = true;
 
+        _saveDebounceTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(300)
+        };
+        _saveDebounceTimer.Tick += (_, _) =>
+        {
+            _saveDebounceTimer.Stop();
+            _settings.Save();
+        };
+
         InitializeComponent();
+
+        Loaded += (_, _) =>
+        {
+            double maxH = SystemParameters.WorkArea.Height * 0.94;
+            if (Height > maxH)
+            {
+                Height = maxH;
+            }
+        };
 
         _isUpdatingUi = false;
         LoadSettingsToUi();
+    }
+
+    private void ScheduleSave()
+    {
+        _saveDebounceTimer.Stop();
+        _saveDebounceTimer.Start();
+    }
+
+    private void SaveImmediately()
+    {
+        _saveDebounceTimer.Stop();
+        _settings.Save();
+    }
+
+    public void RestoreAndFocus()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        Activate();
+        Topmost = true;
+        Topmost = false;
+        Focus();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -57,15 +113,7 @@ public partial class SettingsWindow : Window
     {
         if ((uint)msg == App.CustomShowMessage)
         {
-            Show();
-            if (WindowState == WindowState.Minimized)
-            {
-                WindowState = WindowState.Normal;
-            }
-            Activate();
-            Topmost = true;
-            Topmost = false;
-            Focus();
+            RestoreAndFocus();
             handled = true;
         }
         return IntPtr.Zero;
@@ -229,6 +277,8 @@ public partial class SettingsWindow : Window
             ? AppStrings.Get("ResumeBtn", lang)
             : AppStrings.Get("PauseBtn", lang);
         if (BtnMinimize != null) BtnMinimize.Content = AppStrings.Get("MinimizeBtn", lang);
+        if (BtnTitleMinimize != null) BtnTitleMinimize.ToolTip = AppStrings.Get("TitleMinimizeTip", lang);
+        if (BtnTitleClose != null) BtnTitleClose.ToolTip = AppStrings.Get("TitleCloseTip", lang);
 
         if (TxtAuthor != null) TxtAuthor.Text = AppStrings.Get("Author", lang);
         if (TxtTrayTip != null) TxtTrayTip.Text = AppStrings.Get("TrayTip", lang);
@@ -314,7 +364,7 @@ public partial class SettingsWindow : Window
         _settings.FilterIntensity = Math.Round(SliderFilterIntensity.Value, 2);
         LblFilterIntensity.Text = $"{(int)Math.Round(_settings.FilterIntensity * 100)}%";
         _settings.NotifyChanged();
-        _settings.Save();
+        ScheduleSave();
     }
 
     private void OnCountChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -323,7 +373,7 @@ public partial class SettingsWindow : Window
         _settings.ParticleCount = (int)Math.Round(SliderCount.Value);
         LblCount.Text = _settings.ParticleCount.ToString();
         _settings.NotifyChanged();
-        _settings.Save();
+        ScheduleSave();
     }
 
     private void OnSpeedChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -332,7 +382,7 @@ public partial class SettingsWindow : Window
         _settings.Speed = Math.Round(SliderSpeed.Value, 1);
         LblSpeed.Text = $"{_settings.Speed:0.0}x";
         _settings.NotifyChanged();
-        _settings.Save();
+        ScheduleSave();
     }
 
     private void OnWindChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -341,7 +391,7 @@ public partial class SettingsWindow : Window
         _settings.Wind = Math.Round(SliderWind.Value, 1);
         UpdateWindLabel();
         _settings.NotifyChanged();
-        _settings.Save();
+        ScheduleSave();
     }
 
     private void OnScaleChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -350,7 +400,7 @@ public partial class SettingsWindow : Window
         _settings.ParticleScale = Math.Round(SliderScale.Value, 1);
         LblScale.Text = $"{_settings.ParticleScale:0.0}x";
         _settings.NotifyChanged();
-        _settings.Save();
+        ScheduleSave();
     }
 
     private void OnOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -359,7 +409,7 @@ public partial class SettingsWindow : Window
         _settings.Opacity = Math.Round(SliderOpacity.Value, 2);
         LblOpacity.Text = $"{(int)Math.Round(_settings.Opacity * 100)}%";
         _settings.NotifyChanged();
-        _settings.Save();
+        ScheduleSave();
     }
 
     private void OnFpsChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -369,7 +419,7 @@ public partial class SettingsWindow : Window
         _settings.TargetFps = FpsPresets[idx];
         LblFps.Text = GetFpsLabel(_settings.TargetFps);
         _settings.NotifyChanged();
-        _settings.Save();
+        ScheduleSave();
     }
 
     private void OnSoundToggled(object sender, RoutedEventArgs e)
@@ -377,7 +427,7 @@ public partial class SettingsWindow : Window
         if (_isUpdatingUi || _settings == null) return;
         _settings.EnableSound = ChkSound?.IsChecked == true;
         _settings.NotifyChanged();
-        _settings.Save();
+        SaveImmediately();
     }
 
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -386,7 +436,7 @@ public partial class SettingsWindow : Window
         _settings.SoundVolume = Math.Round(SliderVolume.Value, 2);
         LblVolume.Text = $"{(int)Math.Round(_settings.SoundVolume * 100)}%";
         _settings.NotifyChanged();
-        _settings.Save();
+        ScheduleSave();
     }
 
     private void OnClickThroughChanged(object sender, RoutedEventArgs e)
@@ -395,7 +445,7 @@ public partial class SettingsWindow : Window
         _settings.ClickThrough = ChkClickThrough?.IsChecked == true;
         _overlay.Dispatcher.InvokeAsync(() => _overlay.ApplyWindowStyles());
         _settings.NotifyChanged();
-        _settings.Save();
+        SaveImmediately();
     }
 
     private void OnAutostartChanged(object sender, RoutedEventArgs e)
@@ -406,22 +456,28 @@ public partial class SettingsWindow : Window
 
     private async void OnCreateShortcutClick(object sender, RoutedEventArgs e)
     {
-        if (BtnCreateShortcut == null || _settings == null) return;
+        if (BtnCreateShortcut == null || _settings == null || _isShortcutBusy) return;
 
-        bool success = ShortcutHelper.CreateDesktopShortcut(out string error);
-        var lang = _settings.Language;
-
-        if (success)
+        _isShortcutBusy = true;
+        try
         {
-            BtnCreateShortcut.Content = AppStrings.Get("ShortcutCreated", lang);
-            BtnCreateShortcut.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(80, 220, 120));
-            await Task.Delay(2500);
-            BtnCreateShortcut.Content = AppStrings.Get("CreateShortcutBtn", lang);
-            BtnCreateShortcut.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(204, 204, 204));
+            bool success = ShortcutHelper.CreateDesktopShortcut(out string message, _settings.Language);
+            if (success)
+            {
+                BtnCreateShortcut.Content = AppStrings.Get("ShortcutCreated", _settings.Language);
+                BtnCreateShortcut.Foreground = ShortcutSuccessBrush;
+                await Task.Delay(2500);
+                BtnCreateShortcut.Content = AppStrings.Get("CreateShortcutBtn", _settings.Language);
+                BtnCreateShortcut.Foreground = ShortcutDefaultBrush;
+            }
+            else
+            {
+                System.Windows.MessageBox.Show(message, "Desktop Weather", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
-        else
+        finally
         {
-            System.Windows.MessageBox.Show(error, "Desktop Weather", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _isShortcutBusy = false;
         }
     }
 
@@ -434,6 +490,8 @@ public partial class SettingsWindow : Window
         _settings.ColorFilter = ColorFilterMode.Auto;
         _settings.FilterIntensity = 0.08;
         _settings.SoundVolume = 0.18;
+        _settings.NotifyChanged();
+        SaveImmediately();
         LoadSettingsToUi();
     }
 
@@ -445,11 +503,12 @@ public partial class SettingsWindow : Window
             ? AppStrings.Get("ResumeBtn", _settings.Language)
             : AppStrings.Get("PauseBtn", _settings.Language);
         _settings.NotifyChanged();
-        _settings.Save();
+        SaveImmediately();
     }
 
     private void OnMinimizeToTrayClick(object sender, RoutedEventArgs e)
     {
+        SaveImmediately();
         Hide();
     }
 
@@ -460,6 +519,7 @@ public partial class SettingsWindow : Window
 
     private void OnTitleBarCloseClick(object sender, RoutedEventArgs e)
     {
+        SaveImmediately();
         Hide();
     }
 
@@ -479,6 +539,7 @@ public partial class SettingsWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        SaveImmediately();
         e.Cancel = true;
         Hide();
     }

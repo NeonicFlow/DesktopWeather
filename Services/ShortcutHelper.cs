@@ -2,12 +2,13 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using DesktopWeather.Models;
 
 namespace DesktopWeather.Services;
 
 public static class ShortcutHelper
 {
-    public static bool CreateDesktopShortcut(out string message)
+    public static bool CreateDesktopShortcut(out string message, AppLanguage language = AppLanguage.Russian)
     {
         try
         {
@@ -19,7 +20,7 @@ public static class ShortcutHelper
 
             if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath))
             {
-                message = "Не удалось определить путь к файлу приложения.";
+                message = AppStrings.Get("ShortcutErrExePath", language);
                 return false;
             }
 
@@ -29,14 +30,14 @@ public static class ShortcutHelper
             Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
             if (shellType == null)
             {
-                message = "WScript.Shell недоступен в операционной системе.";
+                message = AppStrings.Get("ShortcutErrWScript", language);
                 return false;
             }
 
             object? shell = Activator.CreateInstance(shellType);
             if (shell == null)
             {
-                message = "Не удалось инициализировать интерфейс создания ярлыка.";
+                message = AppStrings.Get("ShortcutErrInit", language);
                 return false;
             }
 
@@ -44,7 +45,7 @@ public static class ShortcutHelper
                 BindingFlags.InvokeMethod, null, shell, new object[] { shortcutPath });
             if (shortcut == null)
             {
-                message = "Не удалось создать объект ярлыка.";
+                message = AppStrings.Get("ShortcutErrCreate", language);
                 return false;
             }
 
@@ -56,7 +57,7 @@ public static class ShortcutHelper
             scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { $"{exePath},0" });
             scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
 
-            message = "Ярлык успешно создан!";
+            message = AppStrings.Get("ShortcutCreated", language);
             return true;
         }
         catch (Exception ex)

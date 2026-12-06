@@ -27,7 +27,7 @@ public class WeatherEngine
     private double _lightningTimer = 0;
     private double _lightningNextInterval = 18;
     private double _lightningFlashAlpha = 0;
-    private List<Point>? _lightningBolt = null;
+    private StreamGeometry? _lightningBoltGeometry = null;
     private WeatherType _currentType;
 
     // Animation time
@@ -56,19 +56,18 @@ public class WeatherEngine
     private static readonly Brush[] FireflyCoreBrushes = new Brush[256];
     private static readonly Brush[] MistBrushes = new Brush[256];
 
-    private static readonly Pen RainNearPen;
-    private static readonly Pen RainFarPen;
+    private static readonly Pen[] RainNearPens = new Pen[256];
+    private static readonly Pen[] RainFarPens = new Pen[256];
     private static readonly Pen LightningPen;
-    private static readonly Pen WaterDropBorderPen;
-    private static readonly Pen WaterTracePen;
-    private static readonly Brush WaterGlintBrush;
-    private static readonly Brush WaterCausticBrush;
+    private static readonly Pen[] WaterDropBorderPens = new Pen[256];
+    private static readonly Brush[] WaterGlintBrushes = new Brush[256];
+    private static readonly Brush[] WaterCausticBrushes = new Brush[256];
     private static readonly Pen[] WindPens = new Pen[256];
     private static readonly Pen[] WindEchoPens = new Pen[256];
-    private static readonly Pen SnowflakePen;
+    private static readonly Pen[] SnowflakePens = new Pen[256];
 
     private static readonly RadialGradientBrush StormCloudBrush;
-    private static readonly RadialGradientBrush SoftMistBrush;
+    private static readonly RadialGradientBrush[] SoftMistBrushes = new RadialGradientBrush[32];
     private static readonly LinearGradientBrush FireBaseGlowBrush;
 
     // Cached tint brush for optional color filter
@@ -248,6 +247,39 @@ public class WeatherEngine
             windEchoPen.Freeze();
             WindEchoPens[i] = windEchoPen;
 
+            // Rain pens with per-alpha lookup
+            var rainNearBrush = new SolidColorBrush(Color.FromArgb((byte)(a * 0.72), 205, 235, 255));
+            rainNearBrush.Freeze();
+            var rainNearPen = new Pen(rainNearBrush, 1.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            rainNearPen.Freeze();
+            RainNearPens[i] = rainNearPen;
+
+            var rainFarBrush = new SolidColorBrush(Color.FromArgb((byte)(a * 0.46), 175, 210, 245));
+            rainFarBrush.Freeze();
+            var rainFarPen = new Pen(rainFarBrush, 1.0) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            rainFarPen.Freeze();
+            RainFarPens[i] = rainFarPen;
+
+            // Snowflake crystal pens with per-alpha lookup
+            var snowPen = new Pen(WhiteAlphaBrushes[i], 1.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            snowPen.Freeze();
+            SnowflakePens[i] = snowPen;
+
+            // Water droplet borders & specular glints scaled by alpha
+            var waterBorderBrush = new SolidColorBrush(Color.FromArgb((byte)(a * 0.37), 70, 115, 160));
+            waterBorderBrush.Freeze();
+            var waterBorderPen = new Pen(waterBorderBrush, 0.85);
+            waterBorderPen.Freeze();
+            WaterDropBorderPens[i] = waterBorderPen;
+
+            var glintBrush = new SolidColorBrush(Color.FromArgb((byte)(a * 0.92), 255, 255, 255));
+            glintBrush.Freeze();
+            WaterGlintBrushes[i] = glintBrush;
+
+            var causticBrush = new SolidColorBrush(Color.FromArgb((byte)(a * 0.57), 205, 245, 255));
+            causticBrush.Freeze();
+            WaterCausticBrushes[i] = causticBrush;
+
             for (int k = 0; k < 5; k++)
             {
                 var sCol = sakuraColors[k];
@@ -261,41 +293,10 @@ public class WeatherEngine
         }
 
         // 7. Pens
-        var rainNearBrush = new SolidColorBrush(Color.FromArgb(180, 205, 235, 255));
-        rainNearBrush.Freeze();
-        RainNearPen = new Pen(rainNearBrush, 1.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        RainNearPen.Freeze();
-
-        var rainFarBrush = new SolidColorBrush(Color.FromArgb(115, 175, 210, 245));
-        rainFarBrush.Freeze();
-        RainFarPen = new Pen(rainFarBrush, 1.0) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        RainFarPen.Freeze();
-
         var lightningBrush = new SolidColorBrush(Color.FromArgb(240, 240, 255, 255));
         lightningBrush.Freeze();
         LightningPen = new Pen(lightningBrush, 3.0);
         LightningPen.Freeze();
-
-        var waterBorderBrush = new SolidColorBrush(Color.FromArgb(95, 70, 115, 160));
-        waterBorderBrush.Freeze();
-        WaterDropBorderPen = new Pen(waterBorderBrush, 0.85);
-        WaterDropBorderPen.Freeze();
-
-        var waterTraceBrush = new SolidColorBrush(Color.FromArgb(45, 180, 220, 250));
-        waterTraceBrush.Freeze();
-        WaterTracePen = new Pen(waterTraceBrush, 1.1) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        WaterTracePen.Freeze();
-
-        var glintBrush = new SolidColorBrush(Color.FromArgb(235, 255, 255, 255));
-        glintBrush.Freeze();
-        WaterGlintBrush = glintBrush;
-
-        var causticBrush = new SolidColorBrush(Color.FromArgb(145, 205, 245, 255));
-        causticBrush.Freeze();
-        WaterCausticBrush = causticBrush;
-
-        SnowflakePen = new Pen(WhiteAlphaBrushes[220], 1.2);
-        SnowflakePen.Freeze();
 
         // 8. Gradients
         StormCloudBrush = new RadialGradientBrush
@@ -312,20 +313,25 @@ public class WeatherEngine
         };
         StormCloudBrush.Freeze();
 
-        SoftMistBrush = new RadialGradientBrush
+        for (int i = 0; i < SoftMistBrushes.Length; i++)
         {
-            Center = new Point(0.5, 0.5),
-            RadiusX = 0.5,
-            RadiusY = 0.5,
-            GradientStops = new GradientStopCollection
+            double mult = (double)i / (SoftMistBrushes.Length - 1);
+            var mistBrush = new RadialGradientBrush
             {
-                new GradientStop(Color.FromArgb(52, 225, 232, 240), 0.0),
-                new GradientStop(Color.FromArgb(32, 220, 228, 236), 0.35),
-                new GradientStop(Color.FromArgb(12, 215, 222, 230), 0.72),
-                new GradientStop(Color.FromArgb(0, 210, 218, 226), 1.0)
-            }
-        };
-        SoftMistBrush.Freeze();
+                Center = new Point(0.5, 0.5),
+                RadiusX = 0.5,
+                RadiusY = 0.5,
+                GradientStops = new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb((byte)Math.Round(52 * mult), 225, 232, 240), 0.0),
+                    new GradientStop(Color.FromArgb((byte)Math.Round(32 * mult), 220, 228, 236), 0.35),
+                    new GradientStop(Color.FromArgb((byte)Math.Round(12 * mult), 215, 222, 230), 0.72),
+                    new GradientStop(Color.FromArgb(0, 210, 218, 226), 1.0)
+                }
+            };
+            mistBrush.Freeze();
+            SoftMistBrushes[i] = mistBrush;
+        }
 
         FireBaseGlowBrush = new LinearGradientBrush
         {
@@ -366,7 +372,7 @@ public class WeatherEngine
             _splashPool[i].Life = 0;
         }
         _lightningFlashAlpha = 0;
-        _lightningBolt = null;
+        _lightningBoltGeometry = null;
         _lightningTimer = 0;
         _lightningNextInterval = Settings.WeatherType == WeatherType.Storm ? _rand.Next(4, 9) : _rand.Next(14, 28);
     }
@@ -386,7 +392,7 @@ public class WeatherEngine
         dt = Math.Min(dt, 0.05);
 
         // Storm has 0 rain drops (pure lightning + storm clouds)
-        int targetCount = Settings.WeatherType == WeatherType.Storm ? 0 : Math.Max(5, Settings.ParticleCount);
+        int targetCount = Settings.WeatherType == WeatherType.Storm ? 0 : Math.Max(0, Settings.ParticleCount);
 
         while (_particles.Count < targetCount)
         {
@@ -439,10 +445,15 @@ public class WeatherEngine
             // Boundary recycling (in-place reset, 0 allocations)
             if (Settings.WeatherType == WeatherType.Mist)
             {
-                double rX = p.Size;
+                double rX = p.Size * Settings.ParticleScale;
                 if (p.X > ScreenWidth + rX + 60)
                 {
                     p.X = -rX - 60;
+                    p.Y = _rand.NextDouble() * (ScreenHeight * 0.85) + (ScreenHeight * 0.05);
+                }
+                else if (p.X < -rX - 60)
+                {
+                    p.X = ScreenWidth + rX + 60;
                     p.Y = _rand.NextDouble() * (ScreenHeight * 0.85) + (ScreenHeight * 0.05);
                 }
             }
@@ -520,7 +531,7 @@ public class WeatherEngine
             if (_lightningFlashAlpha <= 0)
             {
                 _lightningFlashAlpha = 0;
-                _lightningBolt = null;
+                _lightningBoltGeometry = null;
             }
         }
     }
@@ -528,28 +539,30 @@ public class WeatherEngine
     private void TriggerLightning()
     {
         _lightningFlashAlpha = 0.85;
-        _lightningBolt = GenerateLightningBolt();
+        _lightningBoltGeometry = GenerateLightningBoltGeometry();
         LightningTriggered?.Invoke();
     }
 
-    private List<Point> GenerateLightningBolt()
+    private StreamGeometry GenerateLightningBoltGeometry()
     {
-        var points = new List<Point>();
-        double startX = _rand.NextDouble() * (ScreenWidth * 0.7) + (ScreenWidth * 0.15);
-        double currentX = startX;
-        double currentY = 0;
-        points.Add(new Point(currentX, currentY));
-
-        double endY = ScreenHeight * (_rand.NextDouble() * 0.4 + 0.5);
-
-        while (currentY < endY)
+        var geo = new StreamGeometry();
+        using (var ctx = geo.Open())
         {
-            currentY += _rand.NextDouble() * 25 + 15;
-            currentX += (_rand.NextDouble() * 50 - 25);
-            points.Add(new Point(currentX, currentY));
-        }
+            double currentX = _rand.NextDouble() * (ScreenWidth * 0.7) + (ScreenWidth * 0.15);
+            double currentY = 0;
+            ctx.BeginFigure(new Point(currentX, currentY), false, false);
 
-        return points;
+            double endY = ScreenHeight * (_rand.NextDouble() * 0.4 + 0.5);
+
+            while (currentY < endY)
+            {
+                currentY += _rand.NextDouble() * 25 + 15;
+                currentX += (_rand.NextDouble() * 50 - 25);
+                ctx.LineTo(new Point(currentX, currentY), true, true);
+            }
+        }
+        geo.Freeze();
+        return geo;
     }
 
     private Particle CreateParticle(bool randomY)
@@ -898,19 +911,9 @@ public class WeatherEngine
             byte flashA = (byte)(Math.Clamp(_lightningFlashAlpha, 0.0, 1.0) * 255);
             dc.DrawRectangle(WhiteAlphaBrushes[flashA], null, new Rect(0, 0, ScreenWidth, ScreenHeight));
 
-            if (_lightningBolt != null && _lightningBolt.Count > 1)
+            if (_lightningBoltGeometry != null)
             {
-                var boltGeo = new StreamGeometry();
-                using (var ctx = boltGeo.Open())
-                {
-                    ctx.BeginFigure(_lightningBolt[0], false, false);
-                    for (int i = 1; i < _lightningBolt.Count; i++)
-                    {
-                        ctx.LineTo(_lightningBolt[i], true, true);
-                    }
-                }
-                boltGeo.Freeze();
-                dc.DrawGeometry(null, LightningPen, boltGeo);
+                dc.DrawGeometry(null, LightningPen, _lightningBoltGeometry);
             }
         }
 
@@ -1035,7 +1038,7 @@ public class WeatherEngine
                 mat.Translate(p.X, p.Y);
 
                 dc.PushTransform(new MatrixTransform(mat));
-                dc.DrawGeometry(null, SnowflakePen, SnowflakeGeometry);
+                dc.DrawGeometry(null, SnowflakePens[a], SnowflakeGeometry);
                 dc.Pop();
             }
             else
@@ -1053,6 +1056,9 @@ public class WeatherEngine
         for (int i = 0; i < _particles.Count; i++)
         {
             var p = _particles[i];
+            byte a = (byte)Math.Clamp(p.Alpha * 255, 0, 255);
+            if (a == 0) continue;
+
             double vx = p.Vx + windForce * 1.5;
             double vy = p.Vy * speedMult;
             double vel = Math.Sqrt(vx * vx + vy * vy);
@@ -1068,40 +1074,31 @@ public class WeatherEngine
             double endX = startX + dirX * streakLen;
             double endY = startY + dirY * streakLen;
 
-            Pen pen = (i % 2 == 0) ? RainNearPen : RainFarPen;
+            Pen pen = (i % 2 == 0) ? RainNearPens[a] : RainFarPens[a];
             dc.DrawLine(pen, new Point(startX, startY), new Point(endX, endY));
         }
     }
 
     private void RenderSakura(DrawingContext dc, double scale)
     {
-        foreach (var p in _particles)
-        {
-            byte a = (byte)Math.Clamp(p.Alpha * 255, 0, 255);
-            var brush = SakuraAlphaBrushes[p.Variant, a];
-
-            double s = (p.Size / 12.0) * scale;
-            double flipScale = Math.Cos(p.FlipAngle);
-
-            var mat = Matrix.Identity;
-            mat.Scale(flipScale * s, s);
-            mat.Rotate(p.Rotation);
-            mat.Translate(p.X, p.Y);
-
-            dc.PushTransform(new MatrixTransform(mat));
-            dc.DrawGeometry(brush, null, SakuraGeometry);
-            dc.Pop();
-        }
+        DrawTumblingParticles(dc, scale, 12.0, SakuraAlphaBrushes, SakuraGeometry);
     }
 
     private void RenderLeaves(DrawingContext dc, double scale)
     {
-        foreach (var p in _particles)
-        {
-            byte a = (byte)Math.Clamp(p.Alpha * 255, 0, 255);
-            var brush = LeafAlphaBrushes[p.Variant, a];
+        DrawTumblingParticles(dc, scale, 14.0, LeafAlphaBrushes, MapleGeometry);
+    }
 
-            double s = (p.Size / 14.0) * scale;
+    private void DrawTumblingParticles(DrawingContext dc, double scale, double sizeDivisor, Brush[,] brushes, StreamGeometry geometry)
+    {
+        for (int i = 0; i < _particles.Count; i++)
+        {
+            var p = _particles[i];
+            byte a = (byte)Math.Clamp(p.Alpha * 255, 0, 255);
+            if (a == 0) continue;
+
+            var brush = brushes[p.Variant, a];
+            double s = (p.Size / sizeDivisor) * scale;
             double flipScale = Math.Cos(p.FlipAngle);
 
             var mat = Matrix.Identity;
@@ -1110,7 +1107,7 @@ public class WeatherEngine
             mat.Translate(p.X, p.Y);
 
             dc.PushTransform(new MatrixTransform(mat));
-            dc.DrawGeometry(brush, null, MapleGeometry);
+            dc.DrawGeometry(brush, null, geometry);
             dc.Pop();
         }
     }
@@ -1129,11 +1126,15 @@ public class WeatherEngine
     private void RenderMist(DrawingContext dc, double scale)
     {
         // Real atmospheric volumetric mist with feathered radial gradient clouds
-        foreach (var p in _particles)
+        for (int i = 0; i < _particles.Count; i++)
         {
+            var p = _particles[i];
+            int step = (int)Math.Clamp(Math.Round(p.Alpha * (SoftMistBrushes.Length - 1)), 0, SoftMistBrushes.Length - 1);
+            if (step == 0) continue;
+
             double rX = p.Size * scale;
             double rY = p.Size * 0.42 * scale;
-            dc.DrawEllipse(SoftMistBrush, null, new Point(p.X, p.Y), rX, rY);
+            dc.DrawEllipse(SoftMistBrushes[step], null, new Point(p.X, p.Y), rX, rY);
         }
     }
 
@@ -1204,14 +1205,14 @@ public class WeatherEngine
             if (p.Variant < 5)
             {
                 // 1. Small resting condensation dew bead on glass
-                dc.DrawEllipse(WaterDropBrushes[a], WaterDropBorderPen, new Point(p.X, p.Y), rX, rX);
+                dc.DrawEllipse(WaterDropBrushes[a], WaterDropBorderPens[a], new Point(p.X, p.Y), rX, rX);
 
                 // Specular primary glint
                 double glintR = Math.Max(0.7, rX * 0.32);
-                dc.DrawEllipse(WaterGlintBrush, null, new Point(p.X - rX * 0.30, p.Y - rX * 0.30), glintR, glintR);
+                dc.DrawEllipse(WaterGlintBrushes[a], null, new Point(p.X - rX * 0.30, p.Y - rX * 0.30), glintR, glintR);
 
                 // Lower-right caustic refraction reflection
-                dc.DrawEllipse(WaterCausticBrush, null, new Point(p.X + rX * 0.22, p.Y + rX * 0.22), glintR * 0.65, glintR * 0.65);
+                dc.DrawEllipse(WaterCausticBrushes[a], null, new Point(p.X + rX * 0.22, p.Y + rX * 0.22), glintR * 0.65, glintR * 0.65);
             }
             else
             {
@@ -1222,16 +1223,16 @@ public class WeatherEngine
                 mat.Translate(p.X, p.Y);
 
                 dc.PushTransform(new MatrixTransform(mat));
-                dc.DrawGeometry(WaterDropBrushes[a], WaterDropBorderPen, WaterTeardropGeometry);
+                dc.DrawGeometry(WaterDropBrushes[a], WaterDropBorderPens[a], WaterTeardropGeometry);
                 dc.Pop();
 
                 // Primary crisp specular glint curve near upper waist
                 double glintW = Math.Max(0.8, rX * 0.32);
                 double glintH = glintW * 1.35;
-                dc.DrawEllipse(WaterGlintBrush, null, new Point(p.X - rX * 0.28, p.Y - rY * 0.20), glintW, glintH);
+                dc.DrawEllipse(WaterGlintBrushes[a], null, new Point(p.X - rX * 0.28, p.Y - rY * 0.20), glintW, glintH);
 
                 // Lower bulbous caustic rim highlight
-                dc.DrawEllipse(WaterCausticBrush, null, new Point(p.X + rX * 0.18, p.Y + rY * 0.38), glintW * 0.9, glintW * 0.55);
+                dc.DrawEllipse(WaterCausticBrushes[a], null, new Point(p.X + rX * 0.18, p.Y + rY * 0.38), glintW * 0.9, glintW * 0.55);
             }
         }
     }

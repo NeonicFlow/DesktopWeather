@@ -458,6 +458,71 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Action Button Styles -->
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#1E1E1E"/>
+            <Setter Property="Foreground" Value="#CCCCCC"/>
+            <Setter Property="BorderBrush" Value="#333333"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="btnBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="btnBorder" Property="Background" Value="#2A2A2A"/>
+                                <Setter TargetName="btnBorder" Property="BorderBrush" Value="#555555"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="btnBorder" Property="Background" Value="#333333"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="#000000"/>
+            <Setter Property="BorderBrush" Value="#FFFFFF"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="btnBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="btnBorder" Property="Background" Value="#E6E6E6"/>
+                                <Setter TargetName="btnBorder" Property="BorderBrush" Value="#E6E6E6"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="btnBorder" Property="Background" Value="#CCCCCC"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid Background="#0D0D0D">
@@ -481,8 +546,8 @@
                         </StackPanel>
                     </Border>
 
-                    <Button Style="{StaticResource TitleBarButtonStyle}" Content="─" Click="OnTitleBarMinimizeClick" ToolTip="Свернуть"/>
-                    <Button Style="{StaticResource TitleBarCloseButtonStyle}" Content="✕" Click="OnTitleBarCloseClick" ToolTip="Свернуть в трей"/>
+                    <Button x:Name="BtnTitleMinimize" Style="{StaticResource TitleBarButtonStyle}" Content="─" Click="OnTitleBarMinimizeClick" ToolTip="Свернуть"/>
+                    <Button x:Name="BtnTitleClose" Style="{StaticResource TitleBarCloseButtonStyle}" Content="✕" Click="OnTitleBarCloseClick" ToolTip="Свернуть в трей"/>
                 </StackPanel>
 
                 <!-- App Icon & Title (Left) -->
@@ -518,7 +583,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="TxtHeaderTitle" Text="ПОГОДА НА РАБОЧЕМ СТОЛЕ" FontSize="16" FontWeight="Bold" Foreground="#FFFFFF"/>
                             <Border Background="#1C1C1C" BorderBrush="#353535" BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="v1.0" FontSize="10.5" FontWeight="SemiBold" Foreground="#AAAAAA"/>
+                                <TextBlock Text="v1.1" FontSize="10.5" FontWeight="SemiBold" Foreground="#AAAAAA"/>
                             </Border>
                         </StackPanel>
                         <TextBlock x:Name="TxtHeaderSubtitle" Text="Живые атмосферные эффекты и цветовая среда рабочего стола" FontSize="11" Foreground="#888888"/>
@@ -738,51 +803,27 @@
                         <CheckBox x:Name="ChkAutostart" Content="🚀 Запускать автоматически при входе в Windows"
                                   Checked="OnAutostartChanged" Unchecked="OnAutostartChanged"/>
                         <Button x:Name="BtnCreateShortcut" Content="📌 Создать ярлык на рабочем столе"
-                                Background="#1E1E1E" Foreground="#CCCCCC" BorderBrush="#333333" BorderThickness="1"
-                                Padding="12,6" Margin="0,10,0,0" HorizontalAlignment="Left" Cursor="Hand" Click="OnCreateShortcutClick">
-                            <Button.Resources>
-                                <Style TargetType="Border">
-                                    <Setter Property="CornerRadius" Value="6"/>
-                                </Style>
-                            </Button.Resources>
-                        </Button>
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Padding="12,6" Margin="0,10,0,0" HorizontalAlignment="Left" Click="OnCreateShortcutClick"/>
                     </StackPanel>
                 </Border>
 
                 <!-- Кнопки управления (Monochrome) -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,8">
                     <Button x:Name="BtnReset" Content="🔄 Сброс"
-                            Background="#1E1E1E" Foreground="#CCCCCC" BorderBrush="#333333" BorderThickness="1"
-                            Padding="14,7" Margin="0,0,10,0" Cursor="Hand" Click="OnResetClick">
-                        <Button.Resources>
-                            <Style TargetType="Border">
-                                <Setter Property="CornerRadius" Value="6"/>
-                            </Style>
-                        </Button.Resources>
-                    </Button>
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Padding="14,7" Margin="0,0,10,0" Click="OnResetClick"/>
 
                     <Button x:Name="BtnPause" Content="⏸️ Приостановить"
-                            Background="#1E1E1E" Foreground="#CCCCCC" BorderBrush="#333333" BorderThickness="1"
-                            Padding="14,7" Margin="0,0,10,0" Cursor="Hand" Click="OnPauseClick">
-                        <Button.Resources>
-                            <Style TargetType="Border">
-                                <Setter Property="CornerRadius" Value="6"/>
-                            </Style>
-                        </Button.Resources>
-                    </Button>
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Padding="14,7" Margin="0,0,10,0" Click="OnPauseClick"/>
 
                     <Button x:Name="BtnMinimize" Content="⬇️ Свернуть в трей"
-                            Background="#FFFFFF" Foreground="#000000" BorderBrush="#FFFFFF" BorderThickness="1"
-                            Padding="16,7" Cursor="Hand" FontWeight="SemiBold" Click="OnMinimizeToTrayClick">
-                        <Button.Resources>
-                            <Style TargetType="Border">
-                                <Setter Property="CornerRadius" Value="6"/>
-                            </Style>
-                        </Button.Resources>
-                    </Button>
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Padding="16,7" Click="OnMinimizeToTrayClick"/>
                 </StackPanel>
 
-                <!-- Footer with Author & Website -->
+                <!-- Footer with Author, Website & Boosty -->
                 <Border Margin="0,10,0,4" Padding="0,10,0,0" BorderBrush="#222222" BorderThickness="0,1,0,0">
                     <StackPanel HorizontalAlignment="Center">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -796,7 +837,14 @@
                                 </Hyperlink>
                             </TextBlock>
                             <TextBlock Text="   •   " FontSize="12" Foreground="#444444"/>
-                            <TextBlock Text="v1.0" FontSize="12" Foreground="#888888"/>
+                            <TextBlock FontSize="12" Cursor="Hand">
+                                <Hyperlink NavigateUri="https://boosty.to/neonicflow" RequestNavigate="OnHyperlinkRequestNavigate"
+                                           Foreground="#FFFFFF" TextDecorations="{x:Null}">
+                                    Boosty
+                                </Hyperlink>
+                            </TextBlock>
+                            <TextBlock Text="   •   " FontSize="12" Foreground="#444444"/>
+                            <TextBlock Text="v1.1" FontSize="12" Foreground="#888888"/>
                         </StackPanel>
                         <TextBlock x:Name="TxtTrayTip" Text="💡 Значок приложения в системном трее возле часов. Правый клик — быстрое меню."
                                    FontSize="11" Foreground="#555555" HorizontalAlignment="Center" Margin="0,5,0,0"/>
